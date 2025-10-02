@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Studio Drum Kit</title>
+  <style>
+    :root {
+      --bg:#0f1115; --bg2:#0b0e14; --panel:#1a1f29; --wood1:#4e2f1b; --wood2:#7b4a2d;
+      --accent:#62e0a9; --led:#ff3b30; --text:#e7e9ee; --muted:#aab1bd;
+      --pad:#232936; --padEdge:#0b0e14; --shadow: rgba(0,0,0,.55);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background:
+        radial-gradient(1200px 600px at 70% 0%, #1b2230 0%, #0c0f14 60%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    }
+    .header {
+      background: linear-gradient(135deg, var(--wood1), var(--wood2));
+      padding: 14px 20px; display:flex; align-items:center; justify-content:space-between;
+      box-shadow: inset 0 0 30px rgba(0,0,0,.28), 0 6px 24px rgba(0,0,0,.35);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand .logo { width: 28px; height: 28px; border-radius:6px; background: linear-gradient(145deg,#1e2633,#0f141c); box-shadow: inset 0 0 12px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.4); position:relative; }
+    .brand .logo::after { content: ""; position:absolute; inset:7px; border-radius:4px; background: conic-gradient(from 90deg, #3ad0a1, #a1ffee, #3ad0a1); filter: blur(6px); opacity:.18; }
+    .brand h1 { font-size: 18px; margin: 0; letter-spacing: .06em; }
+    .lamp { display:flex; align-items:center; gap:8px; }
+    .led { width: 10px; height:10px; border-radius:50%; background:#4a4a4a; box-shadow: 0 0 0 2px rgba(0,0,0,.35) inset; transition: 200ms; }
+    .led.on { background: var(--led); box-shadow: 0 0 12px 2px rgba(255,59,48,.65); }
+    .wrap { max-width: 1100px; margin: 14px auto 60px; padding: 0 18px; }
+
+    .panel {
+      background: linear-gradient(180deg, #1a1f29, #171c25);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 16px; padding: 16px; box-shadow: 0 14px 40px var(--shadow), inset 0 1px 0 rgba(255,255,255, .03);
+    }
+    .controls { display:flex; flex-wrap:wrap; gap: 16px; align-items:center; justify-content:space-between; }
+    .power { display:flex; gap:10px; align-items:center; }
+    .btn {
+      appearance:none; border:none; cursor:pointer; user-select:none;
+      background: linear-gradient(180deg, #263145, #1c2433);
+      color: var(--text); padding: 10px 14px; border-radius: 12px;
+      box-shadow: 0 8px 22px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.06);
+      font-weight: 600; letter-spacing:.02em;
+      transition: transform .02s ease, filter .2s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { background: linear-gradient(180deg, #2a2f3d, #1e2330); color: var(--muted); }
+
+    .sliders { display:flex; flex-wrap:wrap; gap: 14px; align-items:center; }
+    .slider { display:grid; grid-template-columns: 100px 1fr 64px; gap:8px; align-items:center; }
+    .slider input[type=range] { width: 100%; }
+    .hintline { color: var(--muted); margin-top: 8px; font-size: 12px; letter-spacing:.02em; }
+
+    .pads {
+      margin-top: 18px; display:grid; gap: 14px; grid-template-columns: repeat(4, 1fr);
+    }
+    @media (max-width: 860px) { .pads { grid-template-columns: repeat(2, 1fr); } }
+
+    .pad {
+      position:relative; isolation:isolate;
+      display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start;
+      border-radius: 16px; padding: 16px; min-height: 140px; cursor: pointer;
+      background: linear-gradient(180deg, #2a3242, #1e2431);
+      border:1px solid rgba(255,255,255,.07);
+      box-shadow: 0 18px 38px rgba(0,0,0,.45), inset 0 -22px 40px rgba(0,0,0,.25);
+      transition: transform .03s ease, box-shadow .2s ease, filter .2s ease;
+      text-align:left;
+    }
+    .pad::before { /* subtle highlight */
+      content:""; position:absolute; inset:-1px; border-radius: 16px;
+      background: radial-gradient(320px 180px at 30% 0%, rgba(255,255,255,.10), transparent 60%);
+      pointer-events:none; z-index:0;
+    }
+    .pad:active, .pad.playing {
+      transform: translateY(2px);
+      box-shadow: 0 10px 24px rgba(0,0,0,.35), inset 0 -16px 36px rgba(0,0,0,.35), 0 0 0 2px rgba(98,224,169,.25);
+      filter: saturate(1.08);
+    }
+    .pad .label { font-weight:700; letter-spacing:.06em; font-size: 14px; opacity:.95; }
+    .pad .big { font-size: 22px; }
+    .pad .hint { font-size: 12px; color: var(--accent); opacity:.9; }
+    .pad .righthint { position:absolute; bottom: 12px; right: 12px; color:var(--muted); font-size: 12px; }
+
+    .footer { text-align:center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <h1>Studio Drum Kit</h1>
+    </div>
+    <div class="lamp">
+      <div class="led" id="power-led" aria-hidden="true"></div>
+      <span>POWER</span>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="controls">
+        <div class="power">
+          <button class="btn" id="powerBtn">オーディオ開始</button>
+          <button class="btn secondary" id="muteBtn" aria-pressed="false">ミュート</button>
+        </div>
+        <div class="sliders" role="group" aria-label="エフェクト">
+          <label class="slider">
+            <span>リバーブ</span>
+            <input id="reverbRange" type="range" min="0" max="1" step="0.01" value="0.25"/>
+            <span id="reverbVal">25%</span>
+          </label>
+          <label class="slider">
+            <span>スネアのワイヤ感</span>
+            <input id="snareWireRange" type="range" min="0" max="1" step="0.01" value="0.65"/>
+            <span id="snareWireVal">0.65</span>
+          </label>
+          <label class="slider">
+            <span>ハイハット開き</span>
+            <input id="hatOpenRange" type="range" min="0" max="1" step="0.01" value="0.35"/>
+            <span id="hatOpenVal">0.35</span>
+          </label>
+        </div>
+      </div>
+      <div class="hintline">クリック位置で強さ（ベロシティ）が変わります：<strong>下ほど強く</strong>。キーボードでも演奏可（<kbd>Space/K</kbd>=Kick, <kbd>S</kbd>=Snare, <kbd>F</kbd>=HH閉, <kbd>G</kbd>=HH開, <kbd>D</kbd>=Tom1, <kbd>J</kbd>=Tom2, <kbd>C</kbd>=Crash, <kbd>R</kbd>=Ride）。</div>
+
+      <section class="pads" id="pads">
+        <button class="pad" data-sound="kick" data-keys="Space,K" aria-label="Kick">
+          <div class="label big">KICK</div>
+          <div class="hint">Space / K</div>
+          <div class="righthint">低音</div>
+        </button>
+        <button class="pad" data-sound="snare" data-keys="S" aria-label="Snare">
+          <div class="label big">SNARE</div>
+          <div class="hint">S</div>
+          <div class="righthint">センターで太く</div>
+        </button>
+        <button class="pad" data-sound="hatClosed" data-keys="F" aria-label="Hi-Hat Closed">
+          <div class="label big">HI-HAT</div>
+          <div class="hint">F</div>
+          <div class="righthint">クローズ</div>
+        </button>
+        <button class="pad" data-sound="hatOpen" data-keys="G" aria-label="Hi-Hat Open">
+          <div class="label big">HI-HAT</div>
+          <div class="hint">G</div>
+          <div class="righthint">オープン</div>
+        </button>
+        <button class="pad" data-sound="tom1" data-keys="D" aria-label="High Tom">
+          <div class="label big">TOM 1</div>
+          <div class="hint">D</div>
+          <div class="righthint">ハイ</div>
+        </button>
+        <button class="pad" data-sound="tom2" data-keys="J" aria-label="Floor Tom">
+          <div class="label big">TOM 2</div>
+          <div class="hint">J</div>
+          <div class="righthint">フロア</div>
+        </button>
+        <button class="pad" data-sound="crash" data-keys="C" aria-label="Crash Cymbal">
+          <div class="label big">CRASH</div>
+          <div class="hint">C</div>
+          <div class="righthint">派手め</div>
+        </button>
+        <button class="pad" data-sound="ride" data-keys="R" aria-label="Ride Cymbal">
+          <div class="label big">RIDE</div>
+          <div class="hint">R</div>
+          <div class="righthint">レガート</div>
+        </button>
+      </section>
+
+      <div class="footer">© Studio Drum Kit — Web Audio API / 単一HTMLファイル</div>
+    </div>
+  </div>
+
+  <script>
+    // Utility: quick envelope helper
+    function envGain(ctx, destination, {attack = 0.001, decay = 0.3, peak = 1.0, sustain = 0.0} = {}) {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(peak, ctx.currentTime + attack);
+      g.gain.exponentialRampToValueAtTime(Math.max(sustain, 0.0001), ctx.currentTime + attack + decay);
+      g.connect(destination);
+      return g;
+    }
+
+    function createNoiseBuffer(ctx, duration = 1.0) {
+      const rate = ctx.sampleRate;
+      const length = Math.max(1, Math.floor(duration * rate));
+      const buffer = ctx.createBuffer(1, length, rate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1);
+      return buffer;
+    }
+
+    function createImpulseResponse(ctx, duration = 1.8, decay = 2.8) {
+      const rate = ctx.sampleRate;
+      const length = Math.floor(rate * duration);
+      const impulse = ctx.createBuffer(2, length, rate);
+      for (let ch = 0; ch < 2; ch++) {
+        const channel = impulse.getChannelData(ch);
+        for (let i = 0; i < length; i++) {
+          const t = i / rate;
+          const damp = Math.pow(1 - t / duration, decay);
+          channel[i] = (Math.random() * 2 - 1) * damp;
+        }
+      }
+      return impulse;
+    }
+
+    function makeSaturator(ctx, amount = 1.0) {
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      const k = amount * 2.0 + 1e-3;
+      for (let i = 0; i < curve.length; i++) {
+        const x = (i / (curve.length - 1)) * 2 - 1;
+        curve[i] = Math.tanh(k * x);
+      }
+      shaper.curve = curve;
+      shaper.oversample = '4x';
+      return shaper;
+    }
+
+    class DrumKit {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.comp = null;
+        this.conv = null;
+        this.reverbGain = null;
+        this.dryGain = null;
+        this.noiseBuffer = null;
+        this.powered = false;
+        this.snareWire = 0.65;
+        this.hatOpen = 0.35;
+      }
+
+      async powerOn() {
+        if (this.powered) return;
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        // Master
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.9;
+        this.comp = this.ctx.createDynamicsCompressor();
+        this.comp.threshold.value = -16; this.comp.knee.value = 8; this.comp.ratio.value = 3; this.comp.attack.value = 0.003; this.comp.release.value = 0.18;
+        
+        // Reverb
+        this.conv = this.ctx.createConvolver();
+        this.conv.buffer = createImpulseResponse(this.ctx, 2.2, 3.6);
+        this.reverbGain = this.ctx.createGain();
+        this.reverbGain.gain.value = 0.25; // default
+        this.dryGain = this.ctx.createGain();
+        this.dryGain.gain.value = 1.0;
+
+        this.noiseBuffer = createNoiseBuffer(this.ctx, 2.5);
+
+        // Routing
+        this.dryGain.connect(this.comp);
+        this.conv.connect(this.reverbGain);
+        this.reverbGain.connect(this.comp);
+        this.comp.connect(this.master);
+        this.master.connect(this.ctx.destination);
+
+        this.powered = true;
+      }
+
+      setReverbMix(v) { if (!this.reverbGain) return; this.reverbGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+      setSnareWire(v) { this.snareWire = v; }
+      setHatOpen(v) { this.hatOpen = v; }
+
+      playKick(vel=0.9) {
+        const ctx = this.ctx; if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // --- Realistic acoustic kick ---
+        // Fundamental ~52Hz, quick downward sweep for the head, shell modes, soft clip, and EQ
+        const base = 52 + (Math.random()*2 - 1); // 22" kick-ish
+        const decaySub = 0.38;       // low-end tail
+        const decayThump = 0.12;     // beater tone tail
+
+        // Sub body (head fundamental)
+        const sub = ctx.createOscillator(); sub.type = 'sine';
+        sub.frequency.setValueAtTime(base*1.02, now);
+        sub.frequency.exponentialRampToValueAtTime(base, now + 0.04);
+        const subG = ctx.createGain();
+        subG.gain.setValueAtTime(0.0001, now);
+        subG.gain.exponentialRampToValueAtTime(0.95*vel, now + 0.004);
+        subG.gain.exponentialRampToValueAtTime(0.0001, now + decaySub);
+        sub.connect(subG);
+
+        // Thump (beater-driven pitch fall)
+        const th = ctx.createOscillator(); th.type = 'sine';
+        th.frequency.setValueAtTime(base*3.0, now);           // ~150Hz
+        th.frequency.exponentialRampToValueAtTime(base*0.95, now + 0.05);
+        const thG = ctx.createGain();
+        thG.gain.setValueAtTime(0.0001, now);
+        thG.gain.exponentialRampToValueAtTime(0.55*vel, now + 0.003);
+        thG.gain.exponentialRampToValueAtTime(0.0001, now + decayThump);
+        th.connect(thG);
+
+        // Resonant shell/skin modes excited by an impulse
+        const exc = ctx.createBufferSource(); exc.buffer = this.noiseBuffer;
+        const excG = ctx.createGain();
+        excG.gain.setValueAtTime(0.0001, now);
+        excG.gain.linearRampToValueAtTime(1.0*vel, now + 0.001);
+        excG.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+        exc.connect(excG);
+        const mode1 = ctx.createBiquadFilter(); mode1.type = 'bandpass'; mode1.frequency.value = base; mode1.Q.value = 10;   // head fundamental
+        const mode2 = ctx.createBiquadFilter(); mode2.type = 'bandpass'; mode2.frequency.value = base*2.1; mode2.Q.value = 6; // first overtone
+        excG.connect(mode1); excG.connect(mode2);
+
+        // Beater click (very short, only to articulate attack)
+        const click = ctx.createBufferSource(); click.buffer = this.noiseBuffer;
+        const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 2500;
+        const clickG = ctx.createGain(); clickG.gain.value = 0.18 * vel;
+        click.connect(hpf).connect(clickG);
+
+        // Tone shaping
+        const shelf = ctx.createBiquadFilter(); shelf.type = 'lowshelf'; shelf.frequency.value = 80; shelf.gain.value = 4.5; // +dB
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.2;
+        const sat = makeSaturator(ctx, 0.8);
+
+        // Routing: sum -> saturate -> EQ -> dry + small verb
+        const sum = ctx.createGain();
+        subG.connect(sum); thG.connect(sum); mode1.connect(sum); mode2.connect(sum); clickG.connect(sum);
+        sum.connect(sat); sat.connect(shelf); shelf.connect(lp);
+
+        const dry = ctx.createGain(); dry.gain.value = 1.0; lp.connect(dry); dry.connect(this.dryGain);
+        const verbTap = ctx.createGain(); verbTap.gain.value = 0.25; lp.connect(verbTap); verbTap.connect(this.conv);
+
+        const stopAt = now + 0.6;
+        sub.start(now); th.start(now); exc.start(now); click.start(now);
+        sub.stop(stopAt); th.stop(now + 0.2); exc.stop(now + 0.03); click.stop(now + 0.01);
+      }
+
+      playSnare(vel=0.9) {
+        const ctx = this.ctx; if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Body (drum head)
+        const osc = ctx.createOscillator(); osc.type = 'sine';
+        const body = ctx.createGain(); body.gain.value = 0.0001;
+        osc.connect(body);
+        const freq = 185 + (Math.random()*8 - 4);
+        osc.frequency.setValueAtTime(freq * 1.05, now);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + 0.03);
+        body.gain.setValueAtTime(0.0001, now);
+        body.gain.exponentialRampToValueAtTime(0.6*vel, now + 0.004);
+        body.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+        // Wires (snare strands) — two noise layers
+        const noise = ctx.createBufferSource(); noise.buffer = this.noiseBuffer; noise.playbackRate.value = 1 + (Math.random()*0.02 - 0.01);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800 + this.snareWire*1200; bp.Q.value = 0.6 + this.snareWire*0.8;
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200 + this.snareWire*1800; hp.Q.value = 0.7;
+        const wireGain = ctx.createGain();
+        wireGain.gain.setValueAtTime(0.0001, now);
+        wireGain.gain.linearRampToValueAtTime((0.75 + 0.35*this.snareWire) * vel, now + 0.003);
+        wireGain.gain.exponentialRampToValueAtTime(0.0001, now + (0.12 + 0.10*this.snareWire));
+        noise.connect(bp).connect(hp).connect(wireGain);
+
+        // Extra airy layer for realism
+        const airy = ctx.createBufferSource(); airy.buffer = this.noiseBuffer;
+        const airyHP = ctx.createBiquadFilter(); airyHP.type = 'highpass'; airyHP.frequency.value = 3500 + this.snareWire*2500;
+        const airyGain = ctx.createGain();
+        airyGain.gain.setValueAtTime(0.0001, now);
+        airyGain.gain.linearRampToValueAtTime(0.22 * vel, now + 0.002);
+        airyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        airy.connect(airyHP).connect(airyGain);
+
+        // Stick transient
+        const stick = ctx.createBufferSource(); stick.buffer = this.noiseBuffer;
+        const stickHP = ctx.createBiquadFilter(); stickHP.type = 'highpass'; stickHP.frequency.value = 4500;
+        const stickGain = ctx.createGain(); stickGain.gain.value = 0.12 * vel;
+        stick.connect(stickHP).connect(stickGain);
+
+        const busDry = ctx.createGain(); const busVerb = ctx.createGain(); busVerb.gain.value = 0.9;
+        const sat = makeSaturator(ctx, 0.7);
+        body.connect(sat); sat.connect(busDry); sat.connect(this.conv);
+        wireGain.connect(busDry); wireGain.connect(this.conv);
+        airyGain.connect(busDry); airyGain.connect(this.conv);
+        stickGain.connect(busDry); stickGain.connect(this.conv);
+        busDry.connect(this.dryGain);
+
+        const stopAt = now + 0.6;
+        osc.start(now); noise.start(now); airy.start(now); stick.start(now);
+        osc.stop(stopAt); noise.stop(stopAt); airy.stop(now + 0.22); stick.stop(now + 0.05);
+      }
+
+      playHat(vel=0.8, openAmt=0.3) {
+        const ctx = this.ctx; if (!ctx) return; const now = ctx.currentTime;
+        const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer; src.loop = false;
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6000;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 8500; bp.Q.value = 0.9;
+        const gain = ctx.createGain();
+        const decay = 0.05 + openAmt*0.5; // 0.05..0.55s
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.6*vel, now + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+        src.connect(hp).connect(bp).connect(gain);
+        gain.connect(this.dryGain);
+        gain.connect(this.conv);
+
+        src.start(now); src.stop(now + decay + 0.05);
+      }
+
+      playCrash(vel=0.9) {
+        const ctx = this.ctx; if (!ctx) return; const now = ctx.currentTime;
+        const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer;
+        src.playbackRate.value = 1 + (Math.random()*0.06 - 0.03);
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4500; hp.Q.value = 0.8;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6500; bp.Q.value = 0.6;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.8*vel, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+
+        src.connect(hp).connect(bp).connect(gain);
+        gain.connect(this.dryGain);
+        const rvbTap = this.ctx.createGain(); rvbTap.gain.value = 1.2; gain.connect(rvbTap); rvbTap.connect(this.conv);
+
+        src.start(now); src.stop(now + 2.1);
+      }
+
+      playRide(vel=0.8) {
+        const ctx = this.ctx; if (!ctx) return; const now = ctx.currentTime;
+        const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer;
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4200; hp.Q.value = 0.7;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 1.2;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.55*vel, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+        src.connect(hp).connect(bp).connect(gain);
+        gain.connect(this.dryGain); gain.connect(this.conv);
+        src.start(now); src.stop(now + 1.3);
+      }
+
+      playTom(freq=130, panPos=-0.4, vel=0.85) {
+        const ctx = this.ctx; if (!ctx) return; const now = ctx.currentTime;
+        const osc = ctx.createOscillator(); osc.type = 'sine';
+        const gain = ctx.createGain(); gain.gain.value = 0.0001; osc.connect(gain);
+        const startF = freq * 1.06; const endF = freq;
+        osc.frequency.setValueAtTime(startF, now);
+        osc.frequency.exponentialRampToValueAtTime(endF, now + 0.12);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.8*vel, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+
+        // Stick click
+        const click = ctx.createBufferSource(); click.buffer = this.noiseBuffer;
+        const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 3000;
+        const clickGain = ctx.createGain(); clickGain.gain.value = 0.08 * vel;
+        click.connect(hpf).connect(clickGain);
+
+        const panner = (ctx.createStereoPanner) ? ctx.createStereoPanner() : null;
+        if (panner) { gain.connect(panner); clickGain.connect(panner); panner.pan.value = panPos; panner.connect(this.dryGain); panner.connect(this.conv); }
+        else { gain.connect(this.dryGain); gain.connect(this.conv); clickGain.connect(this.dryGain); clickGain.connect(this.conv); }
+
+        osc.start(now); click.start(now);
+        osc.stop(now + 0.6); click.stop(now + 0.05);
+      }
+    }
+
+    const kit = new DrumKit();
+
+    const powerBtn = document.getElementById('powerBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const led = document.getElementById('power-led');
+    const reverbRange = document.getElementById('reverbRange');
+    const reverbVal = document.getElementById('reverbVal');
+    const snareWireRange = document.getElementById('snareWireRange');
+    const snareWireVal = document.getElementById('snareWireVal');
+    const hatOpenRange = document.getElementById('hatOpenRange');
+    const hatOpenVal = document.getElementById('hatOpenVal');
+
+    powerBtn.addEventListener('click', async () => {
+      await kit.powerOn(); led.classList.add('on');
+      powerBtn.textContent = '準備OK';
+    }, {passive:true});
+
+    muteBtn.addEventListener('click', () => {
+      if (!kit.master) return; const isMuted = muteBtn.getAttribute('aria-pressed') === 'true';
+      if (isMuted) { kit.master.gain.setTargetAtTime(0.9, kit.ctx.currentTime, 0.02); muteBtn.setAttribute('aria-pressed','false'); muteBtn.textContent = 'ミュート'; }
+      else { kit.master.gain.setTargetAtTime(0.0, kit.ctx.currentTime, 0.02); muteBtn.setAttribute('aria-pressed','true'); muteBtn.textContent = 'ミュート解除'; }
+    });
+
+    reverbRange.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value); kit.setReverbMix(v); reverbVal.textContent = Math.round(v*100) + '%';
+    });
+    snareWireRange.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value); kit.setSnareWire(v); snareWireVal.textContent = v.toFixed(2);
+    });
+    hatOpenRange.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value); kit.setHatOpen(v); hatOpenVal.textContent = v.toFixed(2);
+    });
+
+    function padVelocityFromEvent(ev, padEl) {
+      const rect = padEl.getBoundingClientRect();
+      const y = (ev.touches ? ev.touches[0].clientY : ev.clientY) - rect.top;
+      const t = Math.min(1, Math.max(0, y / rect.height));
+      // lower = louder
+      const vel = 0.35 + (1 - t) * 0.65;
+      return vel;
+    }
+
+    function trigger(sound, vel = 0.85) {
+      if (!kit.powered) return;
+      switch (sound) {
+        case 'kick': kit.playKick(vel); break;
+        case 'snare': kit.playSnare(vel); break;
+        case 'hatClosed': kit.playHat(vel*0.9, 0.05 + (kit.hatOpen*0.15)); break;
+        case 'hatOpen': kit.playHat(vel, 0.45 + (kit.hatOpen*0.5)); break;
+        case 'crash': kit.playCrash(vel); break;
+        case 'ride': kit.playRide(vel); break;
+        case 'tom1': kit.playTom(140, -0.25, vel); break;
+        case 'tom2': kit.playTom(95, 0.25, vel); break;
+      }
+    }
+
+    // Pad interactions
+    document.querySelectorAll('.pad').forEach(pad => {
+      const sound = pad.dataset.sound;
+      const down = (ev) => { pad.classList.add('playing'); trigger(sound, padVelocityFromEvent(ev, pad)); };
+      const up = () => { pad.classList.remove('playing'); };
+      pad.addEventListener('mousedown', down);
+      pad.addEventListener('mouseup', up);
+      pad.addEventListener('mouseleave', up);
+      pad.addEventListener('touchstart', (ev) => { down(ev); }, {passive:true});
+      pad.addEventListener('touchend', up);
+    });
+
+    // Keyboard mapping
+    const keyMap = {
+      ' ': 'kick', 'k': 'kick', 'K': 'kick',
+      's': 'snare', 'S': 'snare',
+      'f': 'hatClosed', 'F': 'hatClosed',
+      'g': 'hatOpen', 'G': 'hatOpen',
+      'd': 'tom1', 'D': 'tom1',
+      'j': 'tom2', 'J': 'tom2',
+      'c': 'crash', 'C': 'crash',
+      'r': 'ride', 'R': 'ride'
+    };
+
+    window.addEventListener('keydown', (ev) => {
+      const key = ev.key;
+      if (!keyMap[key]) return;
+      if (!kit.powered) return;
+      const pads = document.querySelectorAll('.pad');
+      const sound = keyMap[key];
+      const padEl = Array.from(pads).find(p => p.dataset.sound === sound);
+      if (padEl) { padEl.classList.add('playing'); setTimeout(() => padEl.classList.remove('playing'), 90); }
+      // keyboard has fixed vel with a tiny random humanize
+      const vel = 0.78 + Math.random()*0.18;
+      trigger(sound, vel);
+    });
+
+    // Auto unlock on first pointer anywhere
+    window.addEventListener('pointerdown', async () => { if (!kit.powered) { await kit.powerOn(); led.classList.add('on'); powerBtn.textContent = '準備OK'; } }, {once:true});
+  </script>
+</body>
+</html>
